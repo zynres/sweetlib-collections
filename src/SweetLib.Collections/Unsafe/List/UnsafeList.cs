@@ -99,6 +99,22 @@ public unsafe struct UnsafeList<T> where T : unmanaged
         map->Length = Length;
     }
 
+    public readonly void CopyTo(ref UnsafeArray<T> map)
+    {
+        if (Data == null || map.Data == null)
+            return;
+
+        if (map.Length < Length)
+            throw new Exception("Overflow");
+
+        Buffer.MemoryCopy(
+            Data, map.Data,
+            map.Length * sizeof(T),
+            Length * sizeof(T));
+
+        map.Length = Length;
+    }
+
     public readonly Span<T> AsSpan()
     {
         return new Span<T>(Data, (int)Length);
