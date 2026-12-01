@@ -11,7 +11,6 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
 
     public uint Write;
     public uint Read;
-    public uint Save;
 
     public UnsafeQueue(uint capacity)
     {
@@ -19,7 +18,6 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
         Length = 0;
         Write = 0;
         Read = 0;
-        Save = 0;
 
         Data = (T*)NativeMemory.Alloc((nuint)(sizeof(T) * Capacity));
     }
@@ -57,25 +55,6 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
             Read = 0;
 
         Length--;
-
-        return true;
-    }
-
-
-    public bool TryInQueue(out T value)
-    {
-        if (Save == Write)
-        {
-            value = default;
-            return false;
-        }
-
-        value = Data[Save];
-
-        Save++;
-
-        if (Save == Capacity)
-            Save = 0;
 
         return true;
     }
