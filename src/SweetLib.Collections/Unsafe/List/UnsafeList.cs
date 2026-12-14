@@ -16,7 +16,7 @@ public unsafe struct UnsafeList<T> where T : unmanaged
     {
         Length = 0;
         Capacity = capacity;
-        Data = (T*)NativeMemory.Alloc((nuint)(sizeof(T) * capacity));
+        Data = (T*)TrackedMemory.Alloc((nuint)(sizeof(T) * capacity));
     }
 
     public void Add(T value)
@@ -49,16 +49,16 @@ public unsafe struct UnsafeList<T> where T : unmanaged
 
     public void Resize(uint newCapacity)
     {
-        T* newData = (T*)NativeMemory.Alloc((nuint)(sizeof(T) * newCapacity));
+        T* newData = (T*)TrackedMemory.Alloc((nuint)(sizeof(T) * newCapacity));
 
         if (Data != null)
         {
             Buffer.MemoryCopy(
                 Data, newData,
                 newCapacity * sizeof(T),
-                Length * sizeof(T));
+                Math.Min(newCapacity, Length) * sizeof(T));
 
-            NativeMemory.Free(Data);
+            TrackedMemory.Free(Data);
         }
 
         Data = newData;
@@ -129,7 +129,7 @@ public unsafe struct UnsafeList<T> where T : unmanaged
     {
         if (Data != null)
         {
-            NativeMemory.Free(Data);
+            TrackedMemory.Free(Data);
             Data = null;
         }
 

@@ -14,7 +14,7 @@ public unsafe struct UnsafeArray<T> where T : unmanaged
     public UnsafeArray(uint capacity)
     {
         Length = capacity;
-        Data = (T*)NativeMemory.Alloc((nuint)(sizeof(T) * capacity));
+        Data = (T*)TrackedMemory.Alloc((nuint)(sizeof(T) * capacity));
     }
 
     public void Set(uint index, T value)
@@ -65,7 +65,7 @@ public unsafe struct UnsafeArray<T> where T : unmanaged
     {
         if (Data != null)
         {
-            NativeMemory.Free(Data);
+            TrackedMemory.Free(Data);
             Data = null;
         }
 

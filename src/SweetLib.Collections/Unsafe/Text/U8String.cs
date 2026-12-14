@@ -11,7 +11,7 @@ public unsafe struct U8String : IEquatable<U8String>
     public U8String(in ReadOnlySpan<byte> span)
     {
         Length = span.Length;
-        Data = (byte*)NativeMemory.Alloc((nuint)Length);
+        Data = (byte*)TrackedMemory.Alloc((nuint)Length);
 
         fixed (byte* src = span)
         {
@@ -26,16 +26,10 @@ public unsafe struct U8String : IEquatable<U8String>
     public U8String(in string text)
     {
         Length = Encoding.UTF8.GetByteCount(text);
-        Data = (byte*)NativeMemory.Alloc((nuint)Length);
+        Data = (byte*)TrackedMemory.Alloc((nuint)Length);
 
-        fixed (char* src = text)
-        {
-            Buffer.MemoryCopy(
-                src,
-                Data,
-                Length,
-                Length);
-        }
+        Encoding.UTF8.GetBytes(
+            text.AsSpan(), new Span<byte>(Data, Length));
     }
 
     public static implicit operator U8String(in ReadOnlySpan<byte> span) =>
@@ -95,7 +89,7 @@ public unsafe struct U8String : IEquatable<U8String>
     {
         if (Data != null)
         {
-            NativeMemory.Free(Data);
+            TrackedMemory.Free(Data);
             Data = null;
             Length = 0;
         }
@@ -115,7 +109,7 @@ public unsafe struct U8String : IEquatable<U8String>
     {
         int length = left.Length + right.Length;
 
-        byte* data = (byte*)NativeMemory.Alloc((nuint)length);
+        byte* data = (byte*)TrackedMemory.Alloc((nuint)length);
 
         Buffer.MemoryCopy(left.Data, data, length, left.Length);
 

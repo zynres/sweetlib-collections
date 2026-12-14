@@ -19,7 +19,7 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
         Write = 0;
         Read = 0;
 
-        Data = (T*)NativeMemory.Alloc((nuint)(sizeof(T) * Capacity));
+        Data = (T*)TrackedMemory.Alloc((nuint)(sizeof(T) * Capacity));
     }
 
     public void Enqueue(in T value)
@@ -89,7 +89,7 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
 
     private void Resize(uint newCapacity)
     {
-        T* newData = (T*)NativeMemory.Alloc((nuint)(newCapacity * sizeof(T)));
+        T* newData = (T*)TrackedMemory.Alloc((nuint)(newCapacity * sizeof(T)));
 
         Write = Capacity;
 
@@ -98,7 +98,7 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
             newCapacity * sizeof(T),
             Capacity * sizeof(T));
 
-        NativeMemory.Free(Data);
+        TrackedMemory.Free(Data);
 
         Capacity = newCapacity;
         Data = newData;
@@ -108,7 +108,7 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
     {
         if (Data != null)
         {
-            NativeMemory.Free(Data);
+            TrackedMemory.Free(Data);
             Data = null;
         }
 
