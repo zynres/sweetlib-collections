@@ -1,7 +1,7 @@
-namespace SweetLib.Collections.Unsafe.Dictionary;
+namespace SweetLib.Collections.Unsafe.Internal;
 
-public struct Slot<TKey, TValue> 
-    where TKey : unmanaged 
+public struct MapSlot<TKey, TValue>
+    where TKey : unmanaged
     where TValue : unmanaged
 {
     public int Hash;

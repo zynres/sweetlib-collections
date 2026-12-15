@@ -1,6 +1,6 @@
-using System.Runtime.InteropServices;
+using SweetLib.Memory.Unsafe;
 
-namespace SweetLib.Collections.Unsafe.Text;
+namespace SweetLib.Text.Unsafe;
 
 public unsafe struct U16String : IEquatable<U16String>
 {
@@ -10,20 +10,20 @@ public unsafe struct U16String : IEquatable<U16String>
     public U16String(in string text)
     {
         Length = text.Length;
-        Data = (char*)NativeMemory.Alloc((nuint)(sizeof(char) * Length));
+        Data = (char*)TrackedMemory.Alloc((nuint)(sizeof(char) * Length));
 
         fixed (char* src = text)
         {
             Buffer.MemoryCopy(
                 src,
-                Data,  
-                Length * sizeof(char), 
+                Data,
+                Length * sizeof(char),
                 Length * sizeof(char));
         }
     }
 
-    public static implicit operator U16String(in string text) => 
-        new (in text);
+    public static implicit operator U16String(in string text) =>
+        new(in text);
 
     public override readonly bool Equals(object obj) =>
         obj is U16String other && Equals(other);
@@ -68,12 +68,9 @@ public unsafe struct U16String : IEquatable<U16String>
 
     public void Dispose()
     {
-        if (Data != null)
-        {
-            NativeMemory.Free(Data);
-            Data = null;
-            Length = 0;
-        }
+        TrackedMemory.Free(Data);
+        Data = null;
+        Length = 0;
     }
 
     public static bool operator ==(U16String left, U16String right)

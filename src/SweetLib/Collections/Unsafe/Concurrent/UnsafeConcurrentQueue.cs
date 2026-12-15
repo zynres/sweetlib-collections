@@ -1,8 +1,10 @@
-using System.Runtime.InteropServices;
+// Copyright © 2026 Zynres.
 
-namespace SweetLib.Collections.Unsafe.Queue;
+using SweetLib.Memory.Unsafe;
 
-public unsafe struct UnsafeQueue<T> where T : unmanaged
+namespace SweetLib.Collections.Unsafe.Concurrent;
+
+public unsafe struct UnsafeConcurrentQueue<T> where T : unmanaged
 {
     public T* Data;
 
@@ -12,7 +14,9 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
     public uint Write;
     public uint Read;
 
-    public UnsafeQueue(uint capacity)
+    private readonly Lock _sync;
+
+    public UnsafeConcurrentQueue(uint capacity)
     {
         Capacity = Math.Max(2u, capacity);
         Length = 0;
@@ -20,64 +24,60 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
         Read = 0;
 
         Data = (T*)TrackedMemory.Alloc((nuint)(sizeof(T) * Capacity));
+
+        _sync = new();
     }
 
     public void Enqueue(in T value)
     {
-        if (Length == Capacity)
-            Resize(Capacity * 2);
+        lock (_sync)
+        {
+            if (Length == Capacity)
+                Resize(Capacity * 2);
 
-        Data[Write] = value;
+            Data[Write] = value;
 
-        Write++;
+            Write++;
 
-        if (Write == Capacity)
-            Write = 0;
+            if (Write == Capacity)
+                Write = 0;
 
-        Length++;
+            Length++;
+        }
     }
 
     public bool TryDequeue(out T value)
     {
-        if (Length == 0)
+        lock (_sync)
         {
-            value = default;
-            return false;
+            if (Length == 0)
+            {
+                value = default;
+                return false;
+            }
+
+            value = Data[Read];
+
+            Data[Read] = default;
+
+            Read++;
+
+            if (Read == Capacity)
+                Read = 0;
+
+            Length--;
+
+            return true;
         }
-
-        value = Data[Read];
-
-        Data[Read] = default;
-
-        Read++;
-
-        if (Read == Capacity)
-            Read = 0;
-
-        Length--;
-
-        return true;
-    }
-
-    public void DeleteSaved(uint index)
-    {
-        index++;
-
-        uint count;
-
-        if (index >= Read)
-            count = index - Read;
-        else
-            count = Capacity - Read + index;
-
-        Read = index;
-        Length -= count;
     }
 
     public void SetReadLength(uint index, uint count)
     {
-        Read = index;
-        Length -= count;
+        lock (_sync)
+        {
+            Read = index;
+            Length -= count;
+        }
     }
 
     public void Clear()
@@ -106,11 +106,8 @@ public unsafe struct UnsafeQueue<T> where T : unmanaged
 
     public void Dispose()
     {
-        if (Data != null)
-        {
-            TrackedMemory.Free(Data);
-            Data = null;
-        }
+        TrackedMemory.Free(Data);
+        Data = null;
 
         Capacity = 0;
     }

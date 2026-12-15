@@ -1,13 +1,15 @@
 // Copyright © 2026 Zynres.
 
+using SweetLib.Collections.Unsafe.Internal;
 using System.Runtime.InteropServices;
+using SweetLib.Memory.Unsafe;
 
-namespace SweetLib.Collections.Unsafe.HashSet;
+namespace SweetLib.Collections.Unsafe;
 
 public unsafe struct UnsafeHashSet<T> where T : unmanaged
 {
     internal Bucket Bucket;
-    public Slot<T>* Slots;
+    public HashSlot<T>* Slots;
 
     public uint Length;
     public uint Capacity;
@@ -31,7 +33,7 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
 
         while (*bucket != uint.MaxValue)
         {
-            Slot<T>* linkedSlot = &Slots[*bucket];
+            HashSlot<T>* linkedSlot = &Slots[*bucket];
 
             if (linkedSlot->Hash == hash && linkedSlot->Value.Equals(value))
                 return;
@@ -39,7 +41,7 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
             bucket = &linkedSlot->Next;
         }
 
-        Slot<T>* slot = &Slots[Length];
+        HashSlot<T>* slot = &Slots[Length];
 
         slot->Value = value;
         slot->Hash = hash;
@@ -59,14 +61,14 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
         if (Contains(in value))
             return;
 
-        Slot<T>* slot = &Slots[index];
+        HashSlot<T>* slot = &Slots[index];
 
         uint bucket_index = (uint)slot->Hash % Bucket.Capacity;
         uint* bucket = &Bucket.Data[bucket_index];
 
         while (*bucket != uint.MaxValue)
         {
-            Slot<T>* linkedSlot = &Slots[*bucket];
+            HashSlot<T>* linkedSlot = &Slots[*bucket];
 
             if (linkedSlot == slot)
             {
@@ -114,7 +116,7 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
             if (index == uint.MaxValue)
                 return false;
 
-            Slot<T>* slot = &Slots[index];
+            HashSlot<T>* slot = &Slots[index];
 
             if (slot->Hash == hash && slot->Value.Equals(value))
                 return true;
@@ -128,7 +130,7 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
         Capacity = newCapacity;
 
         Bucket newBucket = new(Math.Max(1u, newCapacity / Bucket.Division), Bucket.Division);
-        Slot<T>* newSlot = null;
+        HashSlot<T>* newSlot = null;
 
         Init(ref newSlot, newCapacity, ref newBucket);
 
@@ -136,17 +138,17 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
         {
             Buffer.MemoryCopy(
                 Slots, newSlot,
-                newCapacity * sizeof(Slot<T>),
-                Length * sizeof(Slot<T>));
+                newCapacity * sizeof(HashSlot<T>),
+                Length * sizeof(HashSlot<T>));
         }
 
-        NativeMemory.Free(Bucket.Data);
-        NativeMemory.Free(Slots);
+        TrackedMemory.Free(Bucket.Data);
+        TrackedMemory.Free(Slots);
 
         // remapping values in the bucket because its size was changed
         for (uint i = 0; i < Length; i++)
         {
-            Slot<T>* slot = &newSlot[i];
+            HashSlot<T>* slot = &newSlot[i];
 
             uint bucket_index = (uint)slot->Hash % newBucket.Capacity;
             uint* bucket = &newBucket.Data[bucket_index];
@@ -160,10 +162,10 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
         Slots = newSlot;
     }
 
-    private static void Init(ref Slot<T>* slot, uint capacity, ref Bucket bucket)
+    private static void Init(ref HashSlot<T>* slot, uint capacity, ref Bucket bucket)
     {
-        slot = (Slot<T>*)NativeMemory.Alloc((nuint)(sizeof(Slot<T>) * capacity));
-        bucket.Data = (uint*)NativeMemory.Alloc(sizeof(uint) * bucket.Capacity);
+        slot = (HashSlot<T>*)TrackedMemory.Alloc((nuint)(sizeof(HashSlot<T>) * capacity));
+        bucket.Data = (uint*)TrackedMemory.Alloc(sizeof(uint) * bucket.Capacity);
 
         // Fill the bucket values to maximum values, 
         // because the check for emptiness is performed using uint.MaxValue.
@@ -172,17 +174,11 @@ public unsafe struct UnsafeHashSet<T> where T : unmanaged
 
     public void Dispose()
     {
-        if (Bucket.Data != null)
-        {
-            NativeMemory.Free(Bucket.Data);
-            Bucket.Data = null;
-        }
+        TrackedMemory.Free(Bucket.Data);
+        Bucket.Data = null;
 
-        if (Slots != null)
-        {
-            NativeMemory.Free(Slots);
-            Slots = null;
-        }
+        TrackedMemory.Free(Slots);
+        Slots = null;
 
         Bucket.Capacity = 0;
         Capacity = 0;

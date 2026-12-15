@@ -1,7 +1,8 @@
 using System.Runtime.InteropServices;
+using SweetLib.Memory.Unsafe;
 using System.Text;
 
-namespace SweetLib.Collections.Unsafe.Text;
+namespace SweetLib.Text.Unsafe;
 
 public unsafe struct U8String : IEquatable<U8String>
 {
@@ -87,12 +88,9 @@ public unsafe struct U8String : IEquatable<U8String>
 
     public void Dispose()
     {
-        if (Data != null)
-        {
-            TrackedMemory.Free(Data);
-            Data = null;
-            Length = 0;
-        }
+        TrackedMemory.Free(Data);
+        Data = null;
+        Length = 0;
     }
 
     public static bool operator ==(U8String left, U8String right)

@@ -1,0 +1,114 @@
+using SweetLib.Memory.Unsafe;
+
+namespace SweetLib.Collections.Unsafe;
+
+public unsafe struct UnsafeQueue<T> where T : unmanaged
+{
+    public T* Data;
+
+    public uint Capacity;
+    public uint Length;
+
+    public uint Write;
+    public uint Read;
+
+    public UnsafeQueue(uint capacity)
+    {
+        Capacity = Math.Max(2u, capacity);
+        Length = 0;
+        Write = 0;
+        Read = 0;
+
+        Data = (T*)TrackedMemory.Alloc((nuint)(sizeof(T) * Capacity));
+    }
+
+    public void Enqueue(in T value)
+    {
+        if (Length == Capacity)
+            Resize(Capacity * 2);
+
+        Data[Write] = value;
+
+        Write++;
+
+        if (Write == Capacity)
+            Write = 0;
+
+        Length++;
+    }
+
+    public bool TryDequeue(out T value)
+    {
+        if (Length == 0)
+        {
+            value = default;
+            return false;
+        }
+
+        value = Data[Read];
+
+        Data[Read] = default;
+
+        Read++;
+
+        if (Read == Capacity)
+            Read = 0;
+
+        Length--;
+
+        return true;
+    }
+
+    public void DeleteSaved(uint index)
+    {
+        index++;
+
+        uint count;
+
+        if (index >= Read)
+            count = index - Read;
+        else
+            count = Capacity - Read + index;
+
+        Read = index;
+        Length -= count;
+    }
+
+    public void SetReadLength(uint index, uint count)
+    {
+        Read = index;
+        Length -= count;
+    }
+
+    public void Clear()
+    {
+        Read = 0;
+        Write = 0;
+        Length = 0;
+    }
+
+    private void Resize(uint newCapacity)
+    {
+        T* newData = (T*)TrackedMemory.Alloc((nuint)(newCapacity * sizeof(T)));
+
+        Write = Capacity;
+
+        Buffer.MemoryCopy(
+            Data, newData,
+            newCapacity * sizeof(T),
+            Capacity * sizeof(T));
+
+        TrackedMemory.Free(Data);
+
+        Capacity = newCapacity;
+        Data = newData;
+    }
+
+    public void Dispose()
+    {
+        TrackedMemory.Free(Data);
+        Data = null;
+
+        Capacity = 0;
+    }
+}

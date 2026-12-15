@@ -1,9 +1,8 @@
 // Copyright © 2026 Zynres.
 
-using SweetLib.Collections.Unsafe.List;
-using System.Runtime.InteropServices;
+using SweetLib.Memory.Unsafe;
 
-namespace SweetLib.Collections.Unsafe.Array;
+namespace SweetLib.Collections.Unsafe;
 
 public unsafe struct UnsafeArray<T> where T : unmanaged
 {
@@ -63,11 +62,8 @@ public unsafe struct UnsafeArray<T> where T : unmanaged
 
     public void Dispose()
     {
-        if (Data != null)
-        {
-            TrackedMemory.Free(Data);
-            Data = null;
-        }
+        TrackedMemory.Free(Data);
+        Data = null;
 
         Length = 0;
     }

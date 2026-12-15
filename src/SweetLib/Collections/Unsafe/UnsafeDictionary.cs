@@ -1,15 +1,17 @@
 // Copyright © 2026 Zynres.
 
+using SweetLib.Collections.Unsafe.Internal;
 using System.Runtime.InteropServices;
+using SweetLib.Memory.Unsafe;
 
-namespace SweetLib.Collections.Unsafe.Dictionary;
+namespace SweetLib.Collections.Unsafe;
 
 public unsafe struct UnsafeDictionary<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
 {
     internal Bucket Bucket;
-    public Slot<TKey, TValue>* Slot;
+    public MapSlot<TKey, TValue>* Slot;
 
     public uint Length;
     public uint Capacity;
@@ -33,7 +35,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
 
         while (*bucket != uint.MaxValue)
         {
-            Slot<TKey, TValue>* linkedSlot = &Slot[*bucket];
+            MapSlot<TKey, TValue>* linkedSlot = &Slot[*bucket];
 
             // memory leak if it is a duplicate key that requires cleanup.
             if (linkedSlot->Hash == hash && linkedSlot->Key.Equals(key))
@@ -42,7 +44,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
             bucket = &linkedSlot->Next;
         }
 
-        Slot<TKey, TValue>* slot = &Slot[Length];
+        MapSlot<TKey, TValue>* slot = &Slot[Length];
 
         slot->Key = key;
         slot->Hash = hash;
@@ -55,11 +57,11 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
 
     public void Set(in TKey key, in TValue value)
     {
-        Slot<TKey, TValue>* slot = GetSlot(in key);
+        MapSlot<TKey, TValue>* slot = GetSlot(in key);
         slot->Value = value;
     }
 
-    public readonly ref Slot<TKey, TValue> Get(uint index)
+    public readonly ref MapSlot<TKey, TValue> Get(uint index)
     {
         if (index >= Length)
             throw new IndexOutOfRangeException();
@@ -78,7 +80,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
             if (index == uint.MaxValue)
                 throw new KeyNotFoundException();
 
-            Slot<TKey, TValue>* slot = &Slot[index];
+            MapSlot<TKey, TValue>* slot = &Slot[index];
 
             if (slot->Hash == hash && slot->Key.Equals(key))
                 return ref slot->Value;
@@ -101,7 +103,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
                 return false;
             }
 
-            Slot<TKey, TValue>* slot = &Slot[index];
+            MapSlot<TKey, TValue>* slot = &Slot[index];
 
             if (slot->Hash == hash && slot->Key.Equals(key))
             {
@@ -131,7 +133,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
                     index = &Bucket.Data[(uint)hash % Bucket.Capacity];
                 }
 
-                Slot<TKey, TValue>* slot = &Slot[Length];
+                MapSlot<TKey, TValue>* slot = &Slot[Length];
 
                 slot->Key = key;
                 slot->Hash = hash;
@@ -141,7 +143,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
                 Length++;
             }
 
-            Slot<TKey, TValue>* linkedSlot = &Slot[*index];
+            MapSlot<TKey, TValue>* linkedSlot = &Slot[*index];
 
             // memory leak if it is a duplicate key that requires cleanup.
             if (linkedSlot->Hash == hash && linkedSlot->Key.Equals(key))
@@ -162,7 +164,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
             if (index == uint.MaxValue)
                 return false;
 
-            Slot<TKey, TValue>* slot = &Slot[index];
+            MapSlot<TKey, TValue>* slot = &Slot[index];
 
             if (slot->Hash == hash && slot->Key.Equals(key))
                 return true;
@@ -183,7 +185,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
         Capacity = newCapacity;
 
         Bucket newBucket = new(Math.Max(1u, newCapacity / Bucket.Division), Bucket.Division);
-        Slot<TKey, TValue>* newSlot = null;
+        MapSlot<TKey, TValue>* newSlot = null;
 
         Init(ref newSlot, newCapacity, ref newBucket);
 
@@ -191,17 +193,17 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
         {
             Buffer.MemoryCopy(
                 Slot, newSlot,
-                newCapacity * sizeof(Slot<TKey, TValue>),
-                Length * sizeof(Slot<TKey, TValue>));
+                newCapacity * sizeof(MapSlot<TKey, TValue>),
+                Length * sizeof(MapSlot<TKey, TValue>));
         }
 
-        NativeMemory.Free(Bucket.Data);
-        NativeMemory.Free(Slot);
+        TrackedMemory.Free(Bucket.Data);
+        TrackedMemory.Free(Slot);
 
         // remapping keys in the bucket because its size was changed
         for (uint i = 0; i < Length; i++)
         {
-            Slot<TKey, TValue>* slot = &newSlot[i];
+            MapSlot<TKey, TValue>* slot = &newSlot[i];
 
             uint bucket_index = (uint)slot->Hash % newBucket.Capacity;
             uint* bucket = &newBucket.Data[bucket_index];
@@ -215,17 +217,17 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
         Bucket = newBucket;
     }
 
-    private static void Init(ref Slot<TKey, TValue>* slot, uint capacity, ref Bucket bucket)
+    private static void Init(ref MapSlot<TKey, TValue>* slot, uint capacity, ref Bucket bucket)
     {
-        slot = (Slot<TKey, TValue>*)NativeMemory.Alloc((nuint)(sizeof(Slot<TKey, TValue>) * capacity));
-        bucket.Data = (uint*)NativeMemory.Alloc(sizeof(uint) * bucket.Capacity);
+        slot = (MapSlot<TKey, TValue>*)TrackedMemory.Alloc((nuint)(sizeof(MapSlot<TKey, TValue>) * capacity));
+        bucket.Data = (uint*)TrackedMemory.Alloc(sizeof(uint) * bucket.Capacity);
 
         // Fill the bucket values to maximum values, 
         // because the check for emptiness is performed using uint.MaxValue.
         NativeMemory.Fill(bucket.Data, sizeof(uint) * bucket.Capacity, 0xFF);
     }
 
-    private readonly Slot<TKey, TValue>* GetSlot(in TKey key)
+    private readonly MapSlot<TKey, TValue>* GetSlot(in TKey key)
     {
         int hash = key.GetHashCode();
         uint bucket_index = (uint)hash % Bucket.Capacity;
@@ -236,7 +238,7 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
             if (index == uint.MaxValue)
                 throw new KeyNotFoundException();
 
-            Slot<TKey, TValue>* slot = &Slot[index];
+            MapSlot<TKey, TValue>* slot = &Slot[index];
 
             if (slot->Hash == hash && slot->Key.Equals(key))
                 return slot;
@@ -247,17 +249,11 @@ public unsafe struct UnsafeDictionary<TKey, TValue>
 
     public void Dispose()
     {
-        if (Bucket.Data != null)
-        {
-            NativeMemory.Free(Bucket.Data);
-            Bucket.Data = null;
-        }
+        TrackedMemory.Free(Bucket.Data);
+        Bucket.Data = null;
 
-        if (Slot != null)
-        {
-            NativeMemory.Free(Slot);
-            Slot = null;
-        }
+        TrackedMemory.Free(Slot);
+        Slot = null;
 
         Bucket.Capacity = 0;
         Capacity = 0;

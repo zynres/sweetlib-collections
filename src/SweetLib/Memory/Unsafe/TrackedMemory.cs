@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace SweetLib.Collections.Unsafe;
+namespace SweetLib.Memory.Unsafe;
 
 public static unsafe class TrackedMemory
 {

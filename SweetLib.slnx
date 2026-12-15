@@ -1,0 +1,4 @@
+<Solution> 
+    <Project Path="src/SweetLib/SweetLib.csproj" />
+    <Project Path="benchmarks/Benchmarks.csproj" />
+</Solution>

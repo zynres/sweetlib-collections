@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace SweetLib.Collections.Unsafe.Text;
+namespace SweetLib.Text;
 
 public static class UTFExtension
 {

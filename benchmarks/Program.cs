@@ -1,4 +1,4 @@
-﻿using SweetLib.Collections.Unsafe.Concurrent.Queue;
+﻿using SweetLib.Collections.Unsafe.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BenchmarkDotNet.Attributes;
@@ -15,7 +15,7 @@ public class MpscBenchmark
 
     [Params(1_000_000)]
     public int ItemsPerProducer { get; set; }
-    
+
     private UnsafeConcurrentQueue<int> _lockQueue;
     private MpscUnsafeRingBuffer<int> _unsafeBuffer = null!;
     private Channel<int> _channel = null!;
@@ -209,7 +209,7 @@ public unsafe class MpscUnsafeRingBuffer<T> : IDisposable where T : unmanaged
                 VolatileNode* node = &_nodes[index];
 
                 node->Item = item;
-                node->IsWritten = 1; 
+                node->IsWritten = 1;
                 return true;
             }
         }

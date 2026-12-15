@@ -1,4 +1,4 @@
-namespace SweetLib.Collections.Unsafe;
+namespace SweetLib.Memory.Unsafe;
 
 public static class MemoryStats
 {

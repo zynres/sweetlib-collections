@@ -1,6 +1,6 @@
 using System.Buffers;
 
-namespace SweetLib.Collections.Unsafe;
+namespace SweetLib.Memory.Unsafe;
 
 public unsafe sealed class UnmanagedMemoryManager<T>(T* pointer, int length) : MemoryManager<T> where T : unmanaged
 {

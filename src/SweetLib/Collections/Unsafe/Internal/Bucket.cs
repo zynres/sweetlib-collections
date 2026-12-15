@@ -1,6 +1,6 @@
-namespace SweetLib.Collections.Unsafe;
+namespace SweetLib.Collections.Unsafe.Internal;
 
-public unsafe struct Bucket
+internal unsafe struct Bucket
 {
     public uint* Data;
     public uint Capacity;
